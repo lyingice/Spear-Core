@@ -71,10 +71,6 @@ repositories {
     }
 }
 
-configurations {
-    // 只用于"打进发布 jar"的依赖（不参与编译传递）
-    embed
-}
 
 dependencies {
     minecraft 'net.minecraftforge:forge:1.20.1-47.3.0'
@@ -82,22 +78,15 @@ dependencies {
     // Mixin 注解处理器：生成 refmap（1.20.1 的 Mixin 靠它把注入目标映射到混淆名）
     annotationProcessor 'org.spongepowered:mixin:0.8.5:processor'
 
-    // ===== MixinExtras =====
-    // @WrapOperation / @ModifyExpressionValue 等"可叠加"注入，避免和别的模组抢同一个注入点。
-    // 1.21.1 由 NeoForge 自带；1.20.1 的 Forge 不带，所以这里内嵌进 jar（jarJar）。
-    // 注解处理器：为 MixinExtras 的注入器（@WrapOperation 等）生成 refmap 映射，
-    // 少了这一步，生产环境里 @At 的目标字段名不会被重映射，注入会静默失效。
-    annotationProcessor 'io.github.llamalad7:mixinextras-common:0.4.1'
-    compileOnly 'io.github.llamalad7:mixinextras-common:0.4.1'
-    // 运行时：Forge 1.20.1 不自带 MixinExtras。
-    // 开发期（runClient / GameTestServer）需要它在 classpath 上，发布包里靠下面的 shading 内嵌。
-    implementation 'io.github.llamalad7:mixinextras-forge:[0.4.1,)'
-    // 只用于"打进发布 jar"：
-    // mixinextras-forge 只是 Forge 适配层（含 MixinExtrasConfigPlugin + 初始化 mixin 配置），
-    // 真正的库在它的 META-INF/jars/MixinExtras-*.jar 里（嵌套 jar，shading 不会展开），
-    // 所以这里直接把 mixinextras-common 也并进来。
-    embed 'io.github.llamalad7:mixinextras-forge:[0.4.1,)'
-    embed 'io.github.llamalad7:mixinextras-common:0.5.5'
+    // ===== MixinExtras：1.20.1 不用 =====
+    // 试过三种内嵌方式，都会炸：
+    //   1) FG6 jarJar：本工程里跑完不产出任何东西（配置有依赖但 jar 不变）
+    //   2) shading 类进 jar：和别的带 MixinExtras 的模组撞包
+    //      （ResolutionException: Modules MixinExtras and spearcore export package
+    //        com.llamalad7.mixinextras.sugar.impl to module spectrelib）
+    //   3) shading 后删掉 jarjar 元数据：FML 报 no existing paths（元数据指向被删的嵌套 jar）
+    // 结论：1.20.1 回到不依赖 MixinExtras 的 @ModifyConstant 写法（见 LocalPlayerInputMixin）。
+
 
     // ===== KubeJS 联动（mods.toml 里声明为 optional）=====
     // compileOnly：只有 compat.kubejs 包编译它，绝不进发布 jar；
@@ -166,19 +155,4 @@ tasks.named('jar') {
 }
 
 
-// 把 embed 里的库（MixinExtras）直接并进发布 jar。
-// 用 shading 而不是 FG6 的 jarJar：那个任务在这个工程里跑完不产出合并 jar。
-// 多个模组各带一份 MixinExtras 是它本身支持的做法（0.2+ 都支持字段级注入）。
-jar {
-    from { configurations.embed.collect { zipTree(it) } }
-    // 关键：把 jar-in-jar 的元数据整体去掉。
-    // 之前用 jarJar 试过一次，它写进了 META-INF/jarjar/metadata.json 指向
-    // META-INF/jars/MixinExtras-0.5.5.jar；后来改成 shading 并排除了那个嵌套 jar，
-    // 元数据却留了下来 —— FML 的 JarInJarDependencyLocator 按元数据去找不存在的 jar，
-    // 抛 "Invalid paths argument, contained no existing paths: []" 直接启动崩溃。
-    // 我们是把类直接并进 jar 的，不需要任何 jar-in-jar 信息。
-    exclude 'META-INF/jarjar/**'
-    exclude 'META-INF/jars/**'
-    // 两个 jar 都有 LICENSE_MixinExtras，取第一份即可
-    duplicatesStrategy = org.gradle.api.file.DuplicatesStrategy.EXCLUDE
-}
+// MixinExtras 走 jarJar（独立 FML 模块），不做 shading —— 见 dependencies 里的说明。
