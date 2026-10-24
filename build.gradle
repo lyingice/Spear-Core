@@ -171,8 +171,14 @@ tasks.named('jar') {
 // 多个模组各带一份 MixinExtras 是它本身支持的做法（0.2+ 都支持字段级注入）。
 jar {
     from { configurations.embed.collect { zipTree(it) } }
-    // 排除适配层里那个嵌套 jar（类已经由 mixinextras-common 直接并进来了，留着只是白占 600KB）
-    exclude 'META-INF/jars/MixinExtras-*.jar'
+    // 关键：把 jar-in-jar 的元数据整体去掉。
+    // 之前用 jarJar 试过一次，它写进了 META-INF/jarjar/metadata.json 指向
+    // META-INF/jars/MixinExtras-0.5.5.jar；后来改成 shading 并排除了那个嵌套 jar，
+    // 元数据却留了下来 —— FML 的 JarInJarDependencyLocator 按元数据去找不存在的 jar，
+    // 抛 "Invalid paths argument, contained no existing paths: []" 直接启动崩溃。
+    // 我们是把类直接并进 jar 的，不需要任何 jar-in-jar 信息。
+    exclude 'META-INF/jarjar/**'
+    exclude 'META-INF/jars/**'
     // 两个 jar 都有 LICENSE_MixinExtras，取第一份即可
     duplicatesStrategy = org.gradle.api.file.DuplicatesStrategy.EXCLUDE
 }
