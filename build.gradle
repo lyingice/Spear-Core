@@ -4,7 +4,7 @@ plugins {
     id 'org.spongepowered.mixin' version '0.7.+'
 }
 
-version = '3.2.0'
+version = '3.2.1'
 group = 'net.minecraft.spearcore'
 archivesBaseName = 'spearcore-1.20.1-forge'
 
@@ -72,6 +72,12 @@ dependencies {
 
     // Mixin 注解处理器：生成 refmap（1.20.1 的 Mixin 靠它把注入目标映射到混淆名）
     annotationProcessor 'org.spongepowered:mixin:0.8.5:processor'
+    // 关键：MixinExtras 的注解处理器。
+    // 不是为了让本模组用 MixinExtras（我们已经不用了），而是为了让它的 AP 为
+    // @Redirect 里 @At 的**字段**目标生成 refmap 映射 —— FG 自带的 Mixin AP 不生成，
+    // 缺了它生产环境（SRG 名）下 Redirect 找不到目标、注入静默失效。
+    annotationProcessor 'io.github.llamalad7:mixinextras-common:0.4.1'
+    compileOnly 'io.github.llamalad7:mixinextras-common:0.4.1'
 
     // 注意：这里不再内嵌 MixinExtras。
     // shading 会把 com/llamalad7/mixinextras/** 摊进本模组的 jar 根目录，
