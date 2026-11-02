@@ -17,10 +17,6 @@ minecraft {
 
     runs {
         client {
-            def mcreatorJvmOptions = System.getenv('MCREATOR_JVM_OPTIONS')
-            if (mcreatorJvmOptions) {
-                jvmArgs += mcreatorJvmOptions.split("\\s+").findAll { it.trim() }.toList()
-            }
         }
 
         server {
@@ -71,22 +67,19 @@ repositories {
     }
 }
 
-
 dependencies {
     minecraft 'net.minecraftforge:forge:1.20.1-47.3.0'
 
     // Mixin 注解处理器：生成 refmap（1.20.1 的 Mixin 靠它把注入目标映射到混淆名）
     annotationProcessor 'org.spongepowered:mixin:0.8.5:processor'
 
-    // ===== MixinExtras：1.20.1 不用 =====
-    // 试过三种内嵌方式，都会炸：
-    //   1) FG6 jarJar：本工程里跑完不产出任何东西（配置有依赖但 jar 不变）
-    //   2) shading 类进 jar：和别的带 MixinExtras 的模组撞包
-    //      （ResolutionException: Modules MixinExtras and spearcore export package
-    //        com.llamalad7.mixinextras.sugar.impl to module spectrelib）
-    //   3) shading 后删掉 jarjar 元数据：FML 报 no existing paths（元数据指向被删的嵌套 jar）
-    // 结论：1.20.1 回到不依赖 MixinExtras 的 @ModifyConstant 写法（见 LocalPlayerInputMixin）。
-
+    // 注意：这里不再内嵌 MixinExtras。
+    // shading 会把 com/llamalad7/mixinextras/** 摊进本模组的 jar 根目录，
+    // 于是本模组变成一个导出这些包的模块；一旦有别的模组（如 justenoughbreeding）
+    // 也通过 jar-in-jar 带了 MixinExtras，ModLauncher 就会报
+    // "Modules spearcore and MixinExtras export package ... to module ..."，直接启动失败。
+    // 上游在 3.2.0hotfix 里也把内嵌去掉了（同类问题），这里跟随该选择：
+    // 需求只用 @Redirect / @Inject 这类原版 Mixin 注入器就能实现，不需要 MixinExtras。
 
     // ===== KubeJS 联动（mods.toml 里声明为 optional）=====
     // compileOnly：只有 compat.kubejs 包编译它，绝不进发布 jar；
@@ -114,9 +107,6 @@ mixin {
     // 目标类缺失也不会崩。1.20.1 靠这些 config 写进 MANIFEST 的 MixinConfigs
     //（NeoForge 那边是 mods.toml 里的第二个 [[mixins]]）。
     config 'spearcore.punchy.mixins.json'
-    // MixinExtras 内嵌后需要它自己的初始化 mixin（由 shading 带进 jar）。
-    // 不注册这个 config，@WrapOperation 的注入器不会被注册，运行期会报 unknown injector。
-    config 'mixinextras.init.mixins.json'
     quiet
 }
 
@@ -153,6 +143,3 @@ tasks.withType(JavaCompile).configureEach {
 tasks.named('jar') {
     finalizedBy 'reobfJar'
 }
-
-
-// MixinExtras 走 jarJar（独立 FML 模块），不做 shading —— 见 dependencies 里的说明。
