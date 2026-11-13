@@ -168,7 +168,8 @@ public final class SpearGameTests {
      *
      * <p><b>当前状态：</b>击退已通过（补了 {@code enchantable/sword} 标签），
      * 但<b>抢夺仍不通过</b> —— 两者 {@code supported_items} 指向同一个标签，
-     * 行为却不同，怀疑是数据包在运行时被覆盖，尚未定位。标 required = false 记录现状。</p>
+     * 行为却不同，怀疑是数据包在运行时被覆盖。上游决定暂不追查，
+     * 这条测试保留为 required = false，作为"已知问题"的长期记录。</p>
      */
     @PrefixGameTestTemplate(false)
     // required = false：抢夺（looting）目前仍不通，原因待查（见下方注释），
