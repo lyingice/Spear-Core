@@ -14,8 +14,10 @@ import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.item.enchantment.Enchantments;
+import net.minecraft.world.level.block.entity.AbstractFurnaceBlockEntity;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
@@ -159,39 +161,53 @@ public final class SpearGameTests {
     }
 
     /**
-     * 矛必须能附上原版的战斗向附魔。
+     * 原版剑与矛都必须能附上原版的战斗向附魔（含附魔台主附魔与铁砧支持）。
      *
-     * <p>1.21 的附魔门槛是数据驱动标签 {@code #minecraft:enchantable/*}：
-     * 锋利走 {@code sharp_weapon}、亡灵/节肢杀手走 {@code weapon}、火焰附加走 {@code fire_aspect}，
-     * 但<b>击退和抢夺走的是 {@code enchantable/sword}</b> —— 矛早期漏了这个标签，
-     * 导致这两个附魔永远附不上。这条测试把它钉死。</p>
-     *
-     * <p><b>当前状态：</b>击退已通过（补了 {@code enchantable/sword} 标签），
-     * 但<b>抢夺仍不通过</b> —— 两者 {@code supported_items} 指向同一个标签，
-     * 行为却不同，怀疑是数据包在运行时被覆盖。上游决定暂不追查，
-     * 这条测试保留为 required = false，作为"已知问题"的长期记录。</p>
+     * <p>回归点：曾因 {@code data/minecraft/enchantment/*.json} 误引入高版本标签
+     * {@code #minecraft:enchantable/looting} / {@code #minecraft:enchantable/melee_weapon}，
+     * 导致 1.21.1 下剑与矛都无法附魔抢夺，以及亡灵/节肢杀手主附魔异常。
+     * 删除原版附魔覆盖文件后，统一走原版附魔定义与 {@code #minecraft:enchantable/*} 标签。</p>
      */
     @PrefixGameTestTemplate(false)
-    // required = false：抢夺（looting）目前仍不通，原因待查（见下方注释），
-    // 先作为"记录现实"的可选测试，避免阻塞发版。
-    @GameTest(templateNamespace = SpearcoreMod.MODID, template = TEMPLATE, batch = "spearcore", required = false)
+    @GameTest(templateNamespace = SpearcoreMod.MODID, template = TEMPLATE, batch = "spearcore")
     public static void spearsSupportVanillaEnchantments(GameTestHelper helper) {
         var registry = helper.getLevel().registryAccess()
                 .lookupOrThrow(net.minecraft.core.registries.Registries.ENCHANTMENT);
         var checked = java.util.List.of(
-                net.minecraft.world.item.enchantment.Enchantments.SHARPNESS,
-                net.minecraft.world.item.enchantment.Enchantments.SMITE,
-                net.minecraft.world.item.enchantment.Enchantments.BANE_OF_ARTHROPODS,
-                net.minecraft.world.item.enchantment.Enchantments.KNOCKBACK,
-                net.minecraft.world.item.enchantment.Enchantments.FIRE_ASPECT,
-                net.minecraft.world.item.enchantment.Enchantments.LOOTING,
-                net.minecraft.world.item.enchantment.Enchantments.UNBREAKING,
-                net.minecraft.world.item.enchantment.Enchantments.MENDING);
+                Enchantments.SHARPNESS,
+                Enchantments.SMITE,
+                Enchantments.BANE_OF_ARTHROPODS,
+                Enchantments.KNOCKBACK,
+                Enchantments.FIRE_ASPECT,
+                Enchantments.LOOTING,
+                Enchantments.UNBREAKING,
+                Enchantments.MENDING);
         ItemStack spear = new ItemStack(SpearCoreItems.IRON_SPEAR.get());
+        ItemStack sword = new ItemStack(Items.IRON_SWORD);
         for (var key : checked) {
-            var enchantment = registry.getOrThrow(key).value();
-            helper.assertTrue(enchantment.canEnchant(spear), "矛应支持附魔 " + key.location());
+            var holder = registry.getOrThrow(key);
+            helper.assertTrue(spear.supportsEnchantment(holder), "矛应支持附魔 " + key.location());
+            helper.assertTrue(spear.isPrimaryItemFor(holder), "矛应在附魔台主附魔支持 " + key.location());
+            helper.assertTrue(sword.supportsEnchantment(holder), "剑应支持附魔 " + key.location());
+            helper.assertTrue(sword.isPrimaryItemFor(holder), "剑应在附魔台主附魔支持 " + key.location());
         }
+        helper.succeed();
+    }
+
+    /** 木矛必须可以作为熔炉燃料（与原版木剑一致，200 ticks），非木矛不可燃烧。 */
+    @PrefixGameTestTemplate(false)
+    @GameTest(templateNamespace = SpearcoreMod.MODID, template = TEMPLATE, batch = "spearcore")
+    public static void woodenSpearIsFurnaceFuel(GameTestHelper helper) {
+        ItemStack woodenSpear = new ItemStack(SpearCoreItems.WOODEN_SPEAR.get());
+        ItemStack ironSpear = new ItemStack(SpearCoreItems.IRON_SPEAR.get());
+        helper.assertTrue(woodenSpear.getBurnTime(null) == 200,
+                "木矛燃烧时间应为 200 ticks，实际 " + woodenSpear.getBurnTime(null));
+        helper.assertTrue(AbstractFurnaceBlockEntity.isFuel(woodenSpear),
+                "木矛应被熔炉判定为燃料");
+        helper.assertTrue(ironSpear.getBurnTime(null) == 0,
+                "铁矛不应作为燃料，实际 " + ironSpear.getBurnTime(null));
+        helper.assertFalse(AbstractFurnaceBlockEntity.isFuel(ironSpear),
+                "铁矛不应被熔炉判定为燃料");
         helper.succeed();
     }
 
