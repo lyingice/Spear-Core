@@ -1,0 +1,46 @@
+{
+  "values": {
+    "spearcore:wooden_spear": {
+      "neoforge:conditions": [
+        { "type": "neoforge:mod_loaded", "modid": "apotheosis" }
+      ],
+      "value": "apotheosis:melee_weapon"
+    },
+    "spearcore:stone_spear": {
+      "neoforge:conditions": [
+        { "type": "neoforge:mod_loaded", "modid": "apotheosis" }
+      ],
+      "value": "apotheosis:melee_weapon"
+    },
+    "spearcore:copper_spear": {
+      "neoforge:conditions": [
+        { "type": "neoforge:mod_loaded", "modid": "apotheosis" }
+      ],
+      "value": "apotheosis:melee_weapon"
+    },
+    "spearcore:iron_spear": {
+      "neoforge:conditions": [
+        { "type": "neoforge:mod_loaded", "modid": "apotheosis" }
+      ],
+      "value": "apotheosis:melee_weapon"
+    },
+    "spearcore:golden_spear": {
+      "neoforge:conditions": [
+        { "type": "neoforge:mod_loaded", "modid": "apotheosis" }
+      ],
+      "value": "apotheosis:melee_weapon"
+    },
+    "spearcore:diamond_spear": {
+      "neoforge:conditions": [
+        { "type": "neoforge:mod_loaded", "modid": "apotheosis" }
+      ],
+      "value": "apotheosis:melee_weapon"
+    },
+    "spearcore:netherite_spear": {
+      "neoforge:conditions": [
+        { "type": "neoforge:mod_loaded", "modid": "apotheosis" }
+      ],
+      "value": "apotheosis:melee_weapon"
+    }
+  }
+}
