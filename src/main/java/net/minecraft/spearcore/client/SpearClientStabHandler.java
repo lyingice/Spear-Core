@@ -21,6 +21,9 @@ public class SpearClientStabHandler {
         if (!(stack.getItem() instanceof SpearItem)) {
             return;
         }
+        if (!SpearItem.canPlayerPerformStab(player, (SpearItem) stack.getItem())) {
+            return;
+        }
         PacketDistributor.sendToServer(new SpearStabAttackPacket());
         SpearItem.jerotesLungeForwardMaybe(player);
         //player.resetAttackStrengthTicker();

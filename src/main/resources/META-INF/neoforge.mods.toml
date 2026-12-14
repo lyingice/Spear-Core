@@ -4,7 +4,7 @@ license="MIT License"
 
 [[mods]]
 modId="spearcore"
-version="3.2.2"
+version="3.3.0"
 displayName="Spear Core"
 displayURL="https://center.mcmod.cn/863182/"
 logoFile="spear.png"
@@ -54,6 +54,13 @@ authors="Lyingice"
     modId="kubejs"
     type="optional"
     versionRange="[2101,)"
+    ordering="AFTER"
+    side="BOTH"
+
+[[dependencies.spearcore]]
+    modId="apotheosis"
+    type="optional"
+    versionRange="[8.9.0,)"
     ordering="AFTER"
     side="BOTH"
 # End of user code block dependencies configuration

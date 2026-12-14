@@ -617,8 +617,13 @@ public abstract class SpearItem extends Item {
         if (lungeLevel > 2) {
             sound = SpearSounds.ITEM_SPEAR_LUNGE_3.get();
         }
-        user.level().playSound(null, user.getX(), user.getY(), user.getZ(),
-                sound, user.getSoundSource(), 1.0F, 1.0F);
+        if (user.level().isClientSide()) {
+            user.level().playLocalSound(user.getX(), user.getY(), user.getZ(),
+                    sound, user.getSoundSource(), 1.0F, 1.0F, false);
+        } else {
+            user.level().playSound(user instanceof Player player ? player : null,
+                    user.getX(), user.getY(), user.getZ(), sound, user.getSoundSource(), 1.0F, 1.0F);
+        }
     }
 
     public static boolean rushAttack(LivingEntity user, float strength) {
@@ -631,6 +636,30 @@ public abstract class SpearItem extends Item {
 
     @Override
     public boolean isEnchantable(ItemStack stack) { return true; }
+
+    /**
+     * 拒绝「横扫之刃」。
+     *
+     * <p>1.21 里 sweeping_edge 的 supported_items 是 {@code #minecraft:enchantable/sword}，
+     * 而矛为了拿到抢夺也在这个标签里 —— 标签机制没法只排除一个附魔。
+     * NeoForge 给了物品侧钩子：附魔台走 {@code isPrimaryItemFor → supportsEnchantment}，
+     * 铁砧等途径直接走 {@code supportsEnchantment}，所以在源头返回 false 即可两处都拦住。</p>
+     *
+     * <p>为什么必须拦：矛的戳刺走我们自己的 {@code performStabAttack}，
+     * 并且 {@code SpearAttackHandler} 会 cancel 掉 {@code AttackEntityEvent} 让原版
+     * {@code Player.attack} 整段不执行 —— 原版横扫判定永远跑不到，
+     * 横扫之刃挂上去只会是个什么都不做的空附魔。</p>
+     *
+     * <p>注意：创造模式/命令/loot 随机附魔仍可能强行塞上，但同样无效果。</p>
+     */
+    @Override
+    public boolean supportsEnchantment(ItemStack stack,
+                                       net.minecraft.core.Holder<Enchantment> enchantment) {
+        if (enchantment.is(Enchantments.SWEEPING_EDGE)) {
+            return false;
+        }
+        return true;
+    }
 
     @Override
     public int getEnchantmentValue() { return getSpearEnchantmentValue(); }
