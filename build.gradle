@@ -4,7 +4,7 @@ plugins {
     id 'org.spongepowered.mixin' version '0.7.+'
 }
 
-version = '3.2.1'
+version = '3.3.0'
 group = 'net.minecraft.spearcore'
 archivesBaseName = 'spearcore-1.20.1-forge'
 
@@ -103,7 +103,9 @@ dependencies {
     // ===== Punchy 联动（可选依赖）=====
     // mixin 目标是用字符串写的，但 Mixin 注解处理器需要 Punchy 在 classpath 上才能校验目标类。
     // OOYVGbHo = Punchy 2.8d 的 1.20.1-fabric/forge 里的 forge 构建版本 id。
-    compileOnly 'maven.modrinth:punchy-fpa:OOYVGbHo'
+    // 本地 jar：Modrinth 上 Punchy 2.8d 的 forge 构建（OOYVGbHo）已被删除，远程坐标 404，
+    // 改用仓库内 libs/ 的同版本 jar，保证克隆下来就能构建。
+    compileOnly files('libs/punchy-2.8d-forge-1.20.1.jar')
 }
 
 mixin {
@@ -121,10 +123,14 @@ mixin {
 // 开发环境目标是 Mojang 名，不反混淆它自己在开发环境就崩。
 configurations { punchyClient }
 dependencies {
-    punchyClient fg.deobf('maven.modrinth:punchy-fpa:OOYVGbHo')
+    // 运行期必须反混淆：Punchy 按 SRG 名编译（@Shadow m_90581_ 等），
+    // 开发环境是 Mojang 名，不 deobf 会在 CameraMixin 上 @Shadow 找不到目标直接崩。
+    punchyClient fg.deobf(files('libs/punchy-2.8d-forge-1.20.1.jar'))
 }
 tasks.matching { it.name == 'runClient' }.configureEach {
-    classpath += configurations.punchyClient
+    // [TEST] Punchy 只在装了它的整合包里才需要；开发环境挂上去会因 SRG/Mojmap 混用崩，
+    // 实测（秒切/突进）不需要它，先不挂。恢复时取消注释下一行。
+    // classpath += configurations.punchyClient
 }
 
 // 把仓库里的测试结构拷进 run/，保证运行可复现

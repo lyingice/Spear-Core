@@ -42,8 +42,7 @@ public class SpearCooldownAttackMixin {
             return;
         }
 
-        // 准星锁到实体时由服务端 AttackEntityEvent 接手，这里只补「MISS / 命中方块」两种情况：
-        // 玩家交互距离是 3.0，长矛能戳到 4.5，3~4.5 格的目标在原版拾取里会变成 MISS 或命中它身后的方块。
+        // 秒切左键落在 MISS/方块时，客户端没有 AttackEntityEvent，需要在此补上戳刺包和本地突进。
         if (this.hitResult == null || this.hitResult.getType() != HitResult.Type.ENTITY) {
             SpearStabAttackPacket.CHANNEL.sendToServer(new SpearStabAttackPacket());
             SpearItem.jerotesLungeForwardMaybe(player);

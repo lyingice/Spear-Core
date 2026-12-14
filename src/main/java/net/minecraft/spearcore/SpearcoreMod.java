@@ -42,9 +42,14 @@ public class SpearcoreMod {
 		SpearAttributes.ATTRIBUTES.register(modEventBus);
 		SpearEnchantments.REGISTRY.register(modEventBus);
 		modEventBus.addListener(SpearAttributes::addToPlayer);
+		// 神化兼容：装了神化才登记 loot category（详见 ApotheosisCompat 的类注释）
+		net.minecraft.spearcore.compat.ApotheosisCompat.register();
 		// End of user code block mod init
 
 		modEventBus.addListener(this::commonSetup);
+		// 所有模组 setup 跑完后，用神化自己的方法复查一次分类覆盖是否生效
+		modEventBus.addListener((net.minecraftforge.fml.event.lifecycle.FMLLoadCompleteEvent e) ->
+				net.minecraft.spearcore.compat.ApotheosisCompat.probe());
 		SpearConfig.register();
 		MinecraftForge.EVENT_BUS.register(this);
 	}

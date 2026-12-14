@@ -713,8 +713,13 @@ public abstract class SpearItem extends Item {
         if (lungeLevel > 2) {
             sound = SpearSounds.ITEM_SPEAR_LUNGE_3.get();
         }
-        user.level().playSound(null, user.getX(), user.getY(), user.getZ(),
-                sound, user.getSoundSource(), 1.0F, 1.0F);
+        if (user.level().isClientSide()) {
+            user.level().playLocalSound(user.getX(), user.getY(), user.getZ(),
+                    sound, user.getSoundSource(), 1.0F, 1.0F, false);
+        } else {
+            user.level().playSound(user instanceof Player player ? player : null,
+                    user.getX(), user.getY(), user.getZ(), sound, user.getSoundSource(), 1.0F, 1.0F);
+        }
     }
 
     public static boolean rushAttack(LivingEntity user, float strength) {
