@@ -250,10 +250,6 @@ public abstract class SpearItem extends Item {
             if (user instanceof SpearCooldownAccessor accessor) {
                 if (accessor.WasRecentlyStabbed(target, getContactCooldownTicks())) continue;
             }
-            if (user instanceof SpearCooldownAccessor accessor) {
-                accessor.RememberStabbedEntity(target);
-            }
-
             double targetSpeed = look.dot(getMotion(target));
             double relSpeed = Math.max(0.0, attackerSpeed - targetSpeed);
             if (user instanceof UseSpearSpecialEntity u) {
@@ -275,10 +271,14 @@ public abstract class SpearItem extends Item {
                     damage, SpearDamageEvent.AttackType.CHARGE);
             NeoForge.EVENT_BUS.post(event);
             damage *= (float) (attrMult * event.getMultiplier());
-            hitSomething |= stabAttack(
-                    SlotUtil.slotForHand(user, user.getUsedItemHand()),
+            if (stabAttack(SlotUtil.slotForHand(user, user.getUsedItemHand()),
                     target, damage, canDamage, canKnockback, canDismount, user,
-                    SpearDamageEvent.AttackType.CHARGE);
+                    SpearDamageEvent.AttackType.CHARGE)) {
+                hitSomething = true;
+                if (user instanceof SpearCooldownAccessor accessor) {
+                    accessor.RememberStabbedEntity(target);
+                }
+            }
         }
 
         if (hitSomething) {

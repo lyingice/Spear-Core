@@ -211,6 +211,44 @@ public final class SpearGameTests {
         helper.succeed();
     }
 
+    @PrefixGameTestTemplate(false)
+    @GameTest(templateNamespace = SpearcoreMod.MODID, template = TEMPLATE, batch = "spearcore")
+    public static void slowContactDoesNotBlockChargeDamage(GameTestHelper helper) {
+        var player = new net.minecraft.server.level.ServerPlayer(helper.getLevel().getServer(), helper.getLevel(),
+                new com.mojang.authlib.GameProfile(java.util.UUID.randomUUID(), "charge-test"),
+                net.minecraft.server.level.ClientInformation.createDefault());
+        try {
+            player.setPos(helper.absoluteVec(new Vec3(2.5, 1.0, 1.0)));
+            player.setYRot(0.0F);
+            player.setYHeadRot(0.0F);
+            player.setXRot(0.0F);
+            ItemStack stack = new ItemStack(SpearCoreItems.NETHERITE_SPEAR.get());
+            player.setItemSlot(EquipmentSlot.MAINHAND, stack);
+            player.startUsingItem(net.minecraft.world.InteractionHand.MAIN_HAND);
+            Mob target = helper.spawnWithNoFreeWill(EntityType.ZOMBIE, 2, 1, 4);
+            SpearItem spear = (SpearItem) stack.getItem();
+            var movement = (net.minecraft.spearcore.util.KnownMovementAccessor) player;
+            int remaining = stack.getUseDuration(player) - spear.getDelayTicks();
+            float before = target.getHealth();
+
+            movement.SetKnownMovement(new Vec3(0.0, 0.0, 0.20));
+            spear.onUseTick(helper.getLevel(), player, stack, remaining);
+            helper.assertTrue(target.getHealth() == before, "低于速度门槛不应造成伤害");
+
+            movement.SetKnownMovement(new Vec3(0.0, 0.0, 0.24));
+            spear.onUseTick(helper.getLevel(), player, stack, remaining - 1);
+            float after = target.getHealth();
+            helper.assertTrue(after < before, "低速接触后首次达到速度门槛应造成伤害");
+
+            target.invulnerableTime = 0;
+            spear.onUseTick(helper.getLevel(), player, stack, remaining - 2);
+            helper.assertTrue(target.getHealth() == after, "有效命中后应保留接触冷却");
+            helper.succeed();
+        } finally {
+            player.discard();
+        }
+    }
+
     // ========== 测试辅助 ==========
 
     /** 摆一对"持矛攻击者 + 目标"，戳一次，返回目标掉的血量。 */
