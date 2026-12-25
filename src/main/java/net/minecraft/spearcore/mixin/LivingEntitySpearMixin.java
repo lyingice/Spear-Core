@@ -62,7 +62,8 @@ public abstract class LivingEntitySpearMixin extends Entity implements SpearCool
     @Inject(method = "getCurrentSwingDuration", at = @At("HEAD"), cancellable = true)
     private void onGetCurrentSwingDuration(CallbackInfoReturnable<Integer> cir) {
         LivingEntity self = (LivingEntity) (Object) this;
-        ItemStack stack = self.getMainHandItem();
+        ItemStack stack = self.getItemInHand(self.swingingArm == InteractionHand.OFF_HAND
+                ? InteractionHand.OFF_HAND : InteractionHand.MAIN_HAND);
         if (stack.getItem() instanceof SpearItem spear) {
             int n = (int) (spear.getSwingTimes() * 20.0F);
             if (net.minecraft.world.effect.MobEffectUtil.hasDigSpeed(self)) {

@@ -2,16 +2,13 @@ package net.minecraft.spearcore.client.animation;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
-import net.minecraft.client.Minecraft;
 import net.minecraft.spearcore.item.SpearItem;
 import net.minecraft.util.Mth;
-import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.client.model.HumanoidModel;
 import net.minecraft.client.model.geom.ModelPart;
-import net.minecraft.world.InteractionHand;
 
 public class SpearAnimations {
 
@@ -60,16 +57,11 @@ public class SpearAnimations {
 
     // ==================== 第三人称攻击物品 ====================
 
-    public static void thirdPersonAttackItem(float attackTime, PoseStack poseStack, LivingEntity livingEntity) {
-        if (attackTime <= 0.0f) return;
-        float f = 0.0f;
-        if (livingEntity.getMainHandItem().getItem() instanceof SpearItem spear) {
-            f = spear.getForwardMovement();
-        }
-        float f4 = easeInQuad(progress(attackTime, 0.05f, 0.2f));
-        float f5 = easeInOutExpo(progress(attackTime, 0.4f, 1.0f));
-        poseStack.rotateAround(Axis.XN.rotationDegrees(70.0f * (f4 - f5)), 0.0f, -0.125f, 0.125f);
-        poseStack.translate(0.0f, f * (f4 - f5), 0.0f);
+    public static void thirdPersonAttackItem(float attackTime, PoseStack poseStack, SpearItem spear) {
+        float stab = easeInQuad(progress(attackTime, 0.05f, 0.2f))
+                - easeInOutExpo(progress(attackTime, 0.4f, 1.0f));
+        poseStack.rotateAround(Axis.XN.rotationDegrees(70.0f * stab), 0.0f, -0.125f, 0.125f);
+        poseStack.translate(0.0f, spear.getForwardMovement() * stab, 0.0f);
     }
 
     // ==================== 第三人称使用物品 ====================
@@ -96,40 +88,23 @@ public class SpearAnimations {
     }
     // ==================== 第三人称手臂攻击 ====================
 
-    public static <T extends HumanoidModel<?>> void thirdPersonAttackHand(
-            HumanoidModel<?> humanoidModel, ModelPart modelPart, LivingEntity livingEntity) {
-        float f = livingEntity.getAttackAnim(Minecraft.getInstance().getPartialTick());
-        HumanoidArm humanoidArm = livingEntity.swingingArm == InteractionHand.MAIN_HAND
-                ? livingEntity.getMainArm() : livingEntity.getMainArm().getOpposite();
-        humanoidModel.rightArm.yRot -= humanoidModel.body.yRot;
-        humanoidModel.leftArm.yRot -= humanoidModel.body.yRot;
-        humanoidModel.leftArm.xRot -= humanoidModel.body.yRot;
-        float f2 = easeInOutSine(progress(f, 0.0f, 0.05f));
-        float f3 = easeInQuad(progress(f, 0.05f, 0.2f));
-        float f4 = easeInOutExpo(progress(f, 0.4f, 1.0f));
-        modelPart.xRot += (90.0f * f2 - 120.0f * f3 + 30.0f * f4) * ((float) Math.PI / 180);
+    public static void thirdPersonAttackHand(HumanoidModel<?> model, ModelPart arm, float attackTime) {
+        model.rightArm.yRot -= model.body.yRot;
+        model.leftArm.yRot -= model.body.yRot;
+        model.leftArm.xRot -= model.body.yRot;
+        float prepare = easeInOutSine(progress(attackTime, 0.0F, 0.05F));
+        float thrust = easeInQuad(progress(attackTime, 0.05F, 0.2F));
+        float retract = easeInOutExpo(progress(attackTime, 0.4F, 1.0F));
+        arm.xRot += (90.0F * prepare - 120.0F * thrust + 30.0F * retract) * ((float) Math.PI / 180);
     }
 
-// ==================== 第三人称手臂蓄力 ====================
+    // ==================== 第三人称手臂蓄力 ====================
 
-    public static <T extends HumanoidModel<?>> void thirdPersonHandUse(
-            ModelPart modelPart,
-            ModelPart headPart,
-            boolean isMainArm,
-            ItemStack itemStack,
-            T model,
-            LivingEntity livingEntity
-    ) {
-        int n = isMainArm ? 1 : -1;
+    public static void thirdPersonHandUse(ModelPart modelPart, ModelPart headPart, boolean rightArm,
+                                          SpearItem spear, HumanoidModel<?> model, LivingEntity livingEntity, float useTicks) {
+        int n = rightArm ? 1 : -1;
 
-        // 根据头部旋转调整手臂
-        float headYRotDeg = (180f / (float) Math.PI) * headPart.yRot;
-        headYRotDeg %= 360f;
-        if (headYRotDeg > 180f) headYRotDeg -= 360f;
-        else if (headYRotDeg < -180f) headYRotDeg += 360f;
-
-        float headYRotRad = headYRotDeg * ((float) Math.PI / 180f);
-        modelPart.yRot = -0.1f * (float) n + headYRotRad;
+        modelPart.yRot = -0.1F * n + headPart.yRot;
         modelPart.xRot = (-(float) Math.PI / 2f) + headPart.xRot + 0.8f;
 
         if (livingEntity.isFallFlying() || model.swimAmount > 0.0f) {
@@ -142,23 +117,18 @@ public class SpearAnimations {
         modelPart.xRot = ((float) Math.PI / 180f) * Mth.clamp(
                 (180f / (float) Math.PI) * modelPart.xRot, -120f, 30f);
 
-        // 蓄力摆动
-        if (livingEntity.getTicksUsingItem() > 0
-                && (!livingEntity.isUsingItem() || livingEntity.getUsedItemHand() == (isMainArm ? InteractionHand.MAIN_HAND : InteractionHand.OFF_HAND))) {
-            if (itemStack.getItem() instanceof SpearItem spear) {
-                UseParams useParams = UseParams.compute(spear, livingEntity.getTicksUsingItem());
-                modelPart.yRot += (float) (-n) * useParams.swayScaleFast() * ((float) Math.PI / 180f) * useParams.swayIntensity() * 1.0f;
-                modelPart.zRot += (float) (-n) * useParams.swayScaleSlow() * ((float) Math.PI / 180f) * useParams.swayIntensity() * 0.5f;
-                modelPart.xRot += ((float) Math.PI / 180f) * (
-                        -40f * useParams.raiseProgressStart()
-                                + 30f * useParams.raiseProgressMiddle()
-                                - 20f * useParams.raiseProgressEnd()
-                                + 20f * useParams.lowerProgress()
-                                + 10f * useParams.raiseBackProgress()
-                                + 0.6f * useParams.swayScaleSlow() * useParams.swayIntensity()
-                );
-            }
-        }
+        if (useTicks <= 0.0F) return;
+        UseParams useParams = UseParams.compute(spear, useTicks);
+        modelPart.yRot += -n * useParams.swayScaleFast() * ((float) Math.PI / 180f) * useParams.swayIntensity();
+        modelPart.zRot += -n * useParams.swayScaleSlow() * ((float) Math.PI / 180f) * useParams.swayIntensity() * 0.5f;
+        modelPart.xRot += ((float) Math.PI / 180f) * (
+                -40f * useParams.raiseProgressStart()
+                        + 30f * useParams.raiseProgressMiddle()
+                        - 20f * useParams.raiseProgressEnd()
+                        + 20f * useParams.lowerProgress()
+                        + 10f * useParams.raiseBackProgress()
+                        + 0.6f * useParams.swayScaleSlow() * useParams.swayIntensity()
+        );
     }
 
     // ==================== UseParams ====================
