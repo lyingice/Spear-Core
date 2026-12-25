@@ -1,8 +1,12 @@
 package net.minecraft.spearcore.gametest;
 
 import net.minecraft.core.Holder;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.tags.EnchantmentTags;
 import net.minecraft.spearcore.SpearcoreMod;
 import net.minecraft.spearcore.config.SpearConfig;
 import net.minecraft.spearcore.init.SpearCoreItems;
@@ -16,6 +20,7 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.enchantment.Enchantment;
+import net.minecraft.world.item.enchantment.EnchantmentHelper;
 import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.level.block.entity.AbstractFurnaceBlockEntity;
 import net.minecraft.world.phys.Vec3;
@@ -191,7 +196,48 @@ public final class SpearGameTests {
             helper.assertTrue(sword.supportsEnchantment(holder), "剑应支持附魔 " + key.location());
             helper.assertTrue(sword.isPrimaryItemFor(holder), "剑应在附魔台主附魔支持 " + key.location());
         }
+        // 横扫之刃必须被拒（矛不走原版横扫，挂上就是空附魔）
+        var sweeping = registry.getOrThrow(Enchantments.SWEEPING_EDGE);
+        helper.assertFalse(spear.supportsEnchantment(sweeping), "矛不应支持横扫之刃");
+        helper.assertFalse(spear.isPrimaryItemFor(sweeping), "矛不应在附魔台出现横扫之刃");
+        helper.assertTrue(sword.supportsEnchantment(sweeping), "剑应仍然支持横扫之刃");
+
         helper.succeed();
+    }
+
+    @PrefixGameTestTemplate(false)
+    @GameTest(templateNamespace = SpearcoreMod.MODID, template = TEMPLATE, batch = "spearcore")
+    public static void spearEnchantingTableFiltersIncompatibleEnchantments(GameTestHelper helper) {
+        assertSpearEnchantmentPool(helper, new ItemStack(SpearCoreItems.IRON_SPEAR.get()));
+        var scriptedSpear = ResourceLocation.fromNamespaceAndPath("kubejs", "kjs_test_spear");
+        if (BuiltInRegistries.ITEM.containsKey(scriptedSpear)) {
+            assertSpearEnchantmentPool(helper, new ItemStack(BuiltInRegistries.ITEM.get(scriptedSpear)));
+        }
+        helper.succeed();
+    }
+
+    private static void assertSpearEnchantmentPool(GameTestHelper helper, ItemStack spear) {
+        var registry = helper.getLevel().registryAccess().registryOrThrow(Registries.ENCHANTMENT);
+        var tableEnchantments = registry.getTag(EnchantmentTags.IN_ENCHANTING_TABLE).orElseThrow();
+        var candidates = EnchantmentHelper.getAvailableEnchantmentResults(32, spear, tableEnchantments.stream());
+        for (var key : java.util.List.of(Enchantments.PUNCH, Enchantments.EFFICIENCY, Enchantments.SWEEPING_EDGE)) {
+            helper.assertFalse(candidates.stream().anyMatch(candidate -> candidate.enchantment.is(key)),
+                    "长矛附魔台不应出现 " + key.location());
+            helper.assertFalse(spear.supportsEnchantment(registry.getHolderOrThrow(key)),
+                    "长矛铁砧不应接受 " + key.location());
+        }
+        var lunge = ResourceLocation.fromNamespaceAndPath(SpearcoreMod.MODID, "lunge");
+        helper.assertTrue(candidates.stream().anyMatch(candidate -> candidate.enchantment.is(lunge)),
+                "长矛附魔台应保留突进");
+        for (var key : java.util.List.of(Enchantments.SHARPNESS, Enchantments.SMITE, Enchantments.BANE_OF_ARTHROPODS,
+                Enchantments.LOOTING, Enchantments.KNOCKBACK, Enchantments.FIRE_ASPECT, Enchantments.UNBREAKING)) {
+            helper.assertTrue(candidates.stream().anyMatch(candidate -> candidate.enchantment.is(key)),
+                    "长矛附魔台应保留 " + key.location());
+        }
+        helper.assertTrue(spear.supportsEnchantment(registry.getHolderOrThrow(Enchantments.MENDING)),
+                "长矛应保留铁砧经验修补");
+        helper.assertFalse(candidates.stream().anyMatch(candidate -> candidate.enchantment.is(Enchantments.MENDING)),
+                "经验修补不应出现在附魔台");
     }
 
     /** 木矛必须可以作为熔炉燃料（与原版木剑一致，200 ticks），非木矛不可燃烧。 */

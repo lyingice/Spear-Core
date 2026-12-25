@@ -38,8 +38,7 @@ public abstract class ItemInHandLayerMixin<T extends LivingEntity, M extends Ent
                                     ItemDisplayContext itemDisplayContext, HumanoidArm humanoidArm,
                                     PoseStack poseStack, MultiBufferSource buffer, int light,
                                     CallbackInfo ci) {
-        if (!(itemStack.getItem() instanceof SpearItem)) return;
-        if (itemStack.isEmpty()) return;
+        if (itemStack.isEmpty() || !(itemStack.getItem() instanceof SpearItem spear)) return;
 
         poseStack.pushPose();
         ((ArmedModel) this.getParentModel()).translateToHand(humanoidArm, poseStack);
@@ -49,12 +48,15 @@ public abstract class ItemInHandLayerMixin<T extends LivingEntity, M extends Ent
         poseStack.translate((float)(flag ? -1 : 1) / 16.0F, 0.125F, -0.625F);
 
         float attackTime = this.getParentModel().attackTime;
-        if (attackTime > 0.0F && livingEntity.getMainArm() == humanoidArm) {
-            SpearAnimations.thirdPersonAttackItem(attackTime, poseStack, livingEntity);
+        InteractionHand renderedHand = humanoidArm == livingEntity.getMainArm()
+                ? InteractionHand.MAIN_HAND : InteractionHand.OFF_HAND;
+        InteractionHand swingHand = livingEntity.swingingArm != null ? livingEntity.swingingArm : InteractionHand.MAIN_HAND;
+        if (attackTime > 0.0F && renderedHand == swingHand) {
+            SpearAnimations.thirdPersonAttackItem(attackTime, poseStack, spear);
         }
 
         float useTicks = livingEntity.getTicksUsingItem();
-        if (useTicks != 0.0f && isUsedArm(livingEntity, humanoidArm)) {
+        if (livingEntity.isUsingItem() && useTicks > 0.0F && renderedHand == livingEntity.getUsedItemHand()) {
             SpearAnimations.thirdPersonUseItem(attackTime, poseStack, useTicks,
                     humanoidArm, itemStack, livingEntity, Minecraft.getInstance().getTimer().getGameTimeDeltaPartialTick(false));
         }
@@ -67,11 +69,4 @@ public abstract class ItemInHandLayerMixin<T extends LivingEntity, M extends Ent
         ci.cancel();
     }
 
-    private static boolean isUsedArm(LivingEntity livingEntity, HumanoidArm humanoidArm) {
-        InteractionHand usedHand = livingEntity.getUsedItemHand();
-        HumanoidArm usedArm = usedHand == InteractionHand.MAIN_HAND
-                ? livingEntity.getMainArm()
-                : livingEntity.getMainArm().getOpposite();
-        return usedArm == humanoidArm;
-    }
 }

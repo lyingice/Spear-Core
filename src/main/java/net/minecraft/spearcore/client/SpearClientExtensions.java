@@ -41,7 +41,7 @@ public class SpearClientExtensions implements IClientItemExtensions {
             SpearAnimations.firstPersonUse(SpearAnimations.spearHitTicks + partialTick, poseStack, useTicks, arm, itemInHand);
             return true;
         } else if (swingProcess > 0.0F) {
-            applyItemArmTransform(poseStack, arm, 0.0F);
+            applyItemArmTransform(poseStack, arm, equipProcess);
             SpearAnimations.firstPersonAttack(swingProcess, poseStack, dir, arm);
             return true;
         }
